@@ -132,6 +132,24 @@ python -I scripts\smoke_ui.py
 
 覆盖：标题/入口图、使用说明弹窗、开源仓库弹窗、明暗主题、分栏拖拽、高德+账单+ZIP、时间校验、滴滴下车时间提示、独立账单、历史带入/删除/清空、画布缩放等。共 37 项断言。
 
+## 发版（Git tag → GitHub Actions）
+
+资产由 CI 构建并上传，不需要手动上传 Release 附件：
+
+1. 同步版本号：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`、`使用说明.txt`。
+2. 提交并推送 `main`。
+3. 打 tag 并推送：`git tag v1.5.0 && git push origin v1.5.0`。
+4. `.github/workflows/release.yml` 在 `windows-latest` 上自动：
+   - 安装 Python / Node / Rust GNU / MinGW
+   - 构建 `itinerary_gen.exe`、前端、Tauri 壳
+   - 运行 `scripts/smoke_gen.py`
+   - 打便携 zip，复制为 ASCII 资产名 `expense-studio-v<version>-portable.zip`，生成 `SHA256SUMS.txt`
+   - 创建 **draft Release** 并上传资产（可在 Actions 页面查看构建日志）
+5. 检查资产无误后在 GitHub Release 页面点击 **Publish release** 发布。
+
+> 也支持在 Actions 页面手动 `Run workflow`（只构建并上传 artifact，不建 Release）。
+> 标签版本必须与 `package.json` 的 `version` 一致，否则构建会直接失败。
+
 ## 实现思路与踩坑
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：整体架构、生成器 IPC 协议、PDF 字体复用与模板几何、账单渲染、打包链路。

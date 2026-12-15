@@ -1,0 +1,179 @@
+name: release
+
+# 打 tag（v1.5.0 / v1.6.0 …）触发：
+#   1. windows-latest 上安装 Python / Node / Rust GNU / MinGW，构建生成器 exe、前端与 Tauri 壳
+#   2. 跑生成核心冒烟测试
+#   3. 打便携版 zip（ASCII 资产名 + SHA256SUMS.txt）并上传 artifact
+#   4. 创建 draft Release 并自动上传资产（不手动传资产）
+#
+# 也可以在 Actions 页面手动 Run workflow（只构建并上传 artifact，不建 Release）。
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 构建便携版（Windows）
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 解析版本并校验 tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          V=$(node -p "require('./package.json').version")
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+          echo "版本：$V"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME#v}"
+            if [ "$TAG" != "$V" ]; then
+              echo "::error::tag $GITHUB_REF_NAME 与 package.json 版本 $V 不一致（请先同步版本号）"
+              exit 1
+            fi
+          fi
+
+      - name: 安装 Python 依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pymupdf fonttools pillow pyinstaller
+
+      - name: 构建生成核心
+        run: python -I scripts/build_gen.py
+
+      - name: 生成核心冒烟测试
+        run: python -I scripts/smoke_gen.py
+
+      - name: 安装前端依赖
+        run: npm ci
+
+      - name: 构建前端
+        run: npm run build
+
+      - name: 安装 Rust（GNU host）
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-gnu
+          targets: x86_64-pc-windows-gnu
+
+      - name: 缓存 Rust 依赖与构建产物
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            rust-${{ runner.os }}-
+
+      - name: 安装 MinGW
+        shell: pwsh
+        run: |
+          $gcc = 'C:\ProgramData\mingw64\mingw64\bin\x86_64-w64-mingw32-gcc.exe'
+          if (-not (Test-Path $gcc)) {
+            choco install mingw -y --no-progress
+          }
+          $cands = @('C:\ProgramData\mingw64\mingw64\bin', 'C:\ProgramData\mingw64\bin')
+          $mingwBin = $cands | Where-Object { Test-Path (Join-Path $_ 'x86_64-w64-mingw32-gcc.exe') } | Select-Object -First 1
+          if (-not $mingwBin) { throw 'MinGW install ok but gcc not found' }
+          "MINGW_BIN=$mingwBin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "MINGW_BIN=$mingwBin"
+
+      - name: 构建 Tauri 壳
+        shell: pwsh
+        run: ./build-gnu.ps1
+
+      - name: 打包便携版
+        shell: pwsh
+        run: |
+          $V = $env:VERSION
+          Copy-Item 'src-tauri\target\x86_64-pc-windows-gnu\release\itinerary-studio.exe' 'release\报销零花钱.exe' -Force
+          Copy-Item 'src-tauri\target\x86_64-pc-windows-gnu\release\WebView2Loader.dll' 'release\WebView2Loader.dll' -Force
+          python -I scripts/package.py
+          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
+          $asset = "expense-studio-v$V-portable.zip"
+          Copy-Item "release\报销零花钱_便携版_v$V.zip" "dist-release\$asset" -Force
+          Push-Location dist-release
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
+          "$hash  $asset" | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-ChildItem | ForEach-Object { Write-Host $_.Name }
+          Pop-Location
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable
+          path: dist-release/*
+          if-no-files-found: error
+
+  release:
+    name: 发布 Release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: portable
+          path: upload
+
+      - name: 清理同名旧 draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          IS_DRAFT=$(gh release view "$GITHUB_REF_NAME" --json isDraft -q '.isDraft' 2>/dev/null || echo missing)
+          if [ "$IS_DRAFT" = "true" ]; then
+            gh release delete "$GITHUB_REF_NAME" --yes
+            echo "已删除旧 draft：$GITHUB_REF_NAME"
+          else
+            echo "没有可清理的旧 draft（状态：$IS_DRAFT）"
+          fi
+
+      - name: 创建 draft Release 并上传资产
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 报销零花钱 ${{ github.ref_name }}
+          draft: true
+          generate_release_notes: false
+          files: upload/*
+          body: |
+            ## 报销零花钱 ${{ github.ref_name }}（Windows 便携版）
+
+            高德 / 滴滴行程单 + 支付宝「账单详情」截图生成工具。
+
+            ### 下载
+            - `expense-studio-${{ github.ref_name }}-portable.zip` — Windows 10 / 11 64 位便携版
+            - `SHA256SUMS.txt` — SHA-256 校验
+
+            ### 使用
+            1. 完整解压，保持 `报销零花钱.exe` 与 `WebView2Loader.dll` 在同一目录
+            2. 双击 `报销零花钱.exe`（无需安装 Python / Node / .NET）
+            3. 系统需要 WebView2 Runtime（Windows 11 自带；Windows 10 多数随 Edge 已有）
+
+            详细说明见仓库内 `使用说明.txt` 与 `README.md`。
