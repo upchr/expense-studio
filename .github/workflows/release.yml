@@ -111,7 +111,6 @@ jobs:
           Copy-Item 'src-tauri\target\x86_64-pc-windows-gnu\release\itinerary-studio.exe' 'release\报销零花钱.exe' -Force
           Copy-Item 'src-tauri\target\x86_64-pc-windows-gnu\release\WebView2Loader.dll' 'release\WebView2Loader.dll' -Force
           python -I scripts/package.py
-          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
           $asset = "expense-studio-v$V-portable.zip"
           Copy-Item "release\报销零花钱_便携版_v$V.zip" "dist-release\$asset" -Force
           Push-Location dist-release

@@ -23,6 +23,7 @@ if not os.path.exists(src_exe):
     raise SystemExit("missing release/报销零花钱.exe — copy the built exe first")
 if not os.path.exists(src_dll):
     raise SystemExit("missing WebView2Loader.dll — build the Tauri app first")
+os.makedirs(REL, exist_ok=True)
 if os.path.isdir(PKG_ROOT):
     shutil.rmtree(PKG_ROOT)
 os.makedirs(PKG_DIR, exist_ok=True)
