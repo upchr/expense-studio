@@ -72,7 +72,7 @@ itinerary-studio/
 
 ## 快速使用
 
-1. 从 Release 下载 `报销零花钱_便携版_v1.5.0.zip`（或自行构建）。
+1. 从 [Releases](https://github.com/upchr/expense-studio/releases) 下载 `expense-studio-v1.5.0-portable.zip`（或自行构建）。
 2. 完整解压，确保 `报销零花钱.exe` 与 `WebView2Loader.dll` 在同一目录。
 3. 双击 `报销零花钱.exe`，在应用内点右上角「?」查看完整图文步骤（与 `使用说明.txt` 内容一致）。
 4. 系统要求：Windows 10/11 64 位；需要系统 WebView2 Runtime（Win11 自带，Win10 多数随 Edge 已有）。
