@@ -6,10 +6,25 @@ Tauri 2 + Vue 3 + Vite 前端，Python（PyMuPDF / Pillow / fontTools）生成�
 > 仓库地址：<https://github.com/upchr/expense-studio>  
 > 当前版本：v1.5.0（Windows 10 / 11 64 位）
 
-<p>
-  <img src="public/templates/entry-itinerary.png" width="380" alt="行程单">
-  <img src="public/templates/entry-bill.png" width="380" alt="支付账单">
-</p>
+## 界面预览
+
+**行程单（高德 · 深色）**
+
+![行程单-高德-深色](docs/screenshots/app-itinerary-gaode.png)
+
+**行程单（高德 · 浅色）**
+
+![行程单-高德-浅色](docs/screenshots/app-itinerary-light.png)
+
+**行程单（滴滴 · 橙色主题）**
+
+![行程单-滴滴](docs/screenshots/app-itinerary-didi.png)
+
+**支付账单（滴滴 · 浅色）**
+
+![支付账单-滴滴](docs/screenshots/app-bill-light.png)
+
+> 截图中的手机号 `13800138000`、地点「示例大厦 A 座 / 示例广场 B 座」及输出路径均为虚拟示例，仓库不含任何真实用户数据。
 
 ## 功能
 
@@ -59,11 +74,13 @@ itinerary-studio/
 │   ├── package.py             # 组装便携 zip（exe + WebView2Loader.dll + 使用说明）
 │   ├── smoke_gen.py           # 生成核心冒烟测试（15 项断言）
 │   ├── smoke_ui.py            # 桌面端 CDP 冒烟测试（37 项断言）
+│   ├── capture_readme_shots.py# 用 CDP 截取 README 界面预览图（脱敏）
 │   ├── make_assets.py         # 从系统可变字体生成 Noto Light 实例
 │   └── make_icon.py           # 生成应用图标
 ├── docs/
 │   ├── ARCHITECTURE.md        # 架构、数据流、实现思路
-│   └── PITFALLS.md            # 踩坑记录与修复方案
+│   ├── PITFALLS.md            # 踩坑记录与修复方案
+│   └── screenshots/           # README 界面预览图（脱敏后的真实截图）
 ├── 使用说明.txt               # 便携包说明（应用内「?」弹窗读取同一文件）
 ├── build-gnu.ps1              # Windows GNU 工具链 + MinGW 构建脚本
 ├── README.md
