@@ -108,6 +108,8 @@ jobs:
         shell: pwsh
         run: |
           $V = $env:VERSION
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          New-Item -ItemType Directory -Path dist-release -Force | Out-Null
           Copy-Item 'src-tauri\target\x86_64-pc-windows-gnu\release\itinerary-studio.exe' 'release\报销零花钱.exe' -Force
           Copy-Item 'src-tauri\target\x86_64-pc-windows-gnu\release\WebView2Loader.dll' 'release\WebView2Loader.dll' -Force
           python -I scripts/package.py
