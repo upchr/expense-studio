@@ -1,0 +1,23 @@
+# dependencies / build artifacts
+node_modules/
+dist/
+build/
+release/
+out_*/
+src-tauri/target/
+src-tauri/gen/
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+
+# local / IDE
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
