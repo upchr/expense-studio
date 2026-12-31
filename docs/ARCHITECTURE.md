@@ -88,9 +88,9 @@ itinerary_gen.exe --kind gaode|didi|bill_gaode|bill_didi
 6. 逐项写回：
    - 信息行沿用 span 颜色（高德 #000；滴滴信息行 #333333、表格行 #666666），字号取实测（高德信息 7.71pt / 行 7.26pt；滴滴信息 9pt / 表头 7.5pt / 行 6pt）；
    - 表格列按表头列中心居中；行距固定（高德 30.8pt，滴滴 35.775pt）；滴滴行边框用浅灰填充条克隆；
-   - 滴滴时间拆两行（`MM-DD HH:MM` + 自动星期），超宽时按比例缩字号；
+   - 滴滴时间拆两行（`MM-DD HH:MM:SS` + 自动星期），超宽时按比例缩字号；
    - 高德 1–10 行自动画行边框，页脚三条说明整体下移 `(N-1)*30.8pt`；
-   - 高德时间统一到秒 `HH:MM:SS`；滴滴表格时间只到分钟 `HH:MM`。
+   - 时间统一到秒 `HH:MM:SS`。
 7. `subset_fonts()` + `save(garbage=3, deflate=True)`，再按 150 DPI 渲染 PNG。
 
 ## 5. 支付宝账单渲染
@@ -137,6 +137,6 @@ itinerary_gen.exe --kind gaode|didi|bill_gaode|bill_didi
 
 ## 9. 测试策略
 
-- `scripts/smoke_gen.py`：只依赖生成器 exe，验证账单/行程单/组合/ZIP/校验共 16 项。
-- `scripts/smoke_ui.py`：通过 WebView2 远程调试端口（CDP）驱动真实界面，覆盖弹窗、主题、分栏、生成、校验、历史、缩放共 39 项。
+- `scripts/smoke_gen.py`：只依赖生成器 exe，验证账单/行程单/组合/ZIP/校验共 15 项。
+- `scripts/smoke_ui.py`：通过 WebView2 远程调试端口（CDP）驱动真实界面，覆盖弹窗、主题、分栏、生成、校验、历史、缩放共 37 项。
 - 开发期额外做过：真实鼠标事件回归、解压到全新目录启动、中文输出目录、8 行/10 行排版与极端文本检查等。

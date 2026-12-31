@@ -27,8 +27,7 @@ const now = new Date()
 function autoTripStart(platform, startVal) {
   if (!startVal) return ''
   if (platform === 'gaode') return /T\d{2}:\d{2}/.test(startVal) ? startVal : ''
-  // 滴滴行程单时间只到分钟，不精确到秒
-  return `${String(startVal).slice(0, 10)}T09:00`
+  return `${String(startVal).slice(0, 10)}T09:00:00`
 }
 
 function blankTrip(platform, startVal) {
@@ -355,13 +354,13 @@ const tripMin = computed(() => {
   if (mode.value !== 'itinerary') return undefined
   const f = form.value
   if (platform.value === 'gaode') return f.开始 || undefined
-  return f.开始 ? String(f.开始).slice(0, 10) + 'T00:00' : undefined
+  return f.开始 ? String(f.开始).slice(0, 10) + 'T00:00:00' : undefined
 })
 const tripMax = computed(() => {
   if (mode.value !== 'itinerary') return undefined
   const f = form.value
   if (platform.value === 'gaode') return f.结束 || undefined
-  return f.结束 ? String(f.结束).slice(0, 10) + 'T23:59' : undefined
+  return f.结束 ? String(f.结束).slice(0, 10) + 'T23:59:59' : undefined
 })
 
 const billBasePreview = computed(() => {
@@ -552,9 +551,9 @@ function fillSample() {
       withBill: false,
       billBase: '',
       trips: [
-        { 车型: '特惠快车', 上车时间: '2026-12-06T08:15', 城市: '北京市', 起点: '示例大厦A座', 终点: '示例广场B座', 里程: '12.3', 金额: '32.10', 备注: '' },
-        { 车型: '快车', 上车时间: '2026-12-06T18:40', 城市: '北京市', 起点: '示例广场B座', 终点: '示例机场T3', 里程: '28.5', 金额: '95.00', 备注: '出差' },
-        { 车型: '特惠快车', 上车时间: '2026-12-07T07:05', 城市: '北京市', 起点: '示例机场T3', 终点: '示例大厦A座', 里程: '30.1', 金额: '88.80', 备注: '' },
+        { 车型: '特惠快车', 上车时间: '2026-12-06T08:15:22', 城市: '北京市', 起点: '示例大厦A座', 终点: '示例广场B座', 里程: '12.3', 金额: '32.10', 备注: '' },
+        { 车型: '快车', 上车时间: '2026-12-06T18:40:07', 城市: '北京市', 起点: '示例广场B座', 终点: '示例机场T3', 里程: '28.5', 金额: '95.00', 备注: '出差' },
+        { 车型: '特惠快车', 上车时间: '2026-12-07T07:05:44', 城市: '北京市', 起点: '示例机场T3', 终点: '示例大厦A座', 里程: '30.1', 金额: '88.80', 备注: '' },
       ],
     }
   } else if (platform.value === 'gaode') {
@@ -829,7 +828,7 @@ watch(mode, () => { error.value = '' })
               时间精度
             </div>
             <p v-if="mode === 'itinerary' && platform === 'gaode'">起止时间与上车时间均精确到秒。</p>
-            <p v-else-if="mode === 'itinerary'">上车时间精确到分钟，星期自动计算。</p>
+            <p v-else-if="mode === 'itinerary'">上车时间精确到秒，星期自动计算。</p>
             <p v-else>账单时间精确到秒，按平台版式重排。</p>
           </div>
         </div>
@@ -924,7 +923,7 @@ watch(mode, () => { error.value = '' })
                 </label>
               </div>
               <p v-if="rangeError" class="field-error">{{ rangeError }}</p>
-              <p class="hint">{{ platform === 'gaode' ? '高德行程单的起止时间会写到秒，例如 2026-12-06 09:00:05。' : '滴滴行程单的起止只写到日期，上车时间到分钟，星期由每行上车时间自动计算。' }}</p>
+              <p class="hint">{{ platform === 'gaode' ? '高德行程单的起止时间会写到秒，例如 2026-12-06 09:00:05。' : '滴滴行程单的起止只写到日期，星期由每行上车时间自动计算。' }}</p>
             </div>
 
             <div class="card">
@@ -947,8 +946,8 @@ watch(mode, () => { error.value = '' })
                     <input v-model="t.车型" placeholder="例如：特惠快车" />
                   </label>
                   <label class="field span-4">
-                    <span>{{ platform === 'gaode' ? '上车时间（到秒）' : '上车时间（到分钟）' }}</span>
-                    <input type="datetime-local" :step="platform === 'gaode' ? 1 : 60" v-model="t.上车时间" :min="tripMin" :max="tripMax" :class="{ invalid: !!tripErrors[i] }" />
+                    <span>上车时间（到秒）</span>
+                    <input type="datetime-local" step="1" v-model="t.上车时间" :min="tripMin" :max="tripMax" :class="{ invalid: !!tripErrors[i] }" />
                   </label>
                   <label class="field span-2">
                     <span>城市</span>

@@ -255,8 +255,7 @@ def main():
         rows.append({
             "序号": str(i),
             "车型": str(t["车型"]),
-            # 滴滴行程单时间只到分钟，不显示秒
-            "时间": dt.strftime("%m-%d %H:%M"),
+            "时间": dt.strftime("%m-%d %H:%M:%S"),
             "星期": WEEKDAYS[dt.weekday()],
             "城市": str(t["城市"]),
             "起点": str(t["起点"]),

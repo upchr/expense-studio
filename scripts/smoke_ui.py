@@ -201,11 +201,7 @@ def main():
         # didi: bill requires manual dropoff time, then zip generated
         ui.click(".form-panel .seg button", 1); time.sleep(0.4)
         ok("didi accent", ui.ev("getComputedStyle(document.querySelector('.app')).getPropertyValue('--accent')").strip() == "#ff9b52")
-        ok("didi trip input step=60min", ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').step") == "60")
         ui.click_text("填入示例"); time.sleep(0.3)
-        ok("didi sample time minute precision",
-           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').value") == "2026-12-06T08:15",
-           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').value"))
         out2 = os.path.join(out_root, "didi")
         ui.set_input(".out-row input", out2)
         ui.click(".toggle-input"); time.sleep(0.2)
