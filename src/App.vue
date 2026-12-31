@@ -24,14 +24,30 @@ function dateAt(base, hour, min = 0, sec = 0) {
 const today = todayStr()
 const now = new Date()
 
-function autoTripStart(platform, startVal) {
-  if (!startVal) return ''
-  if (platform === 'gaode') return /T\d{2}:\d{2}/.test(startVal) ? startVal : ''
-  return `${String(startVal).slice(0, 10)}T09:00:00`
+function toMinTime(v) {
+  return String(v || '').slice(0, 16)
+}
+function toSecTime(v) {
+  const s = String(v || '')
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return s + ':00'
+  return s.slice(0, 19)
+}
+function applyPrecision(v, prec) {
+  return prec === 'sec' ? toSecTime(v) : toMinTime(v)
 }
 
-function blankTrip(platform, startVal) {
-  const startTime = autoTripStart(platform, startVal) || dateAt(now, 9, 0, 0)
+function autoTripStart(platform, startVal, prec = 'min') {
+  if (!startVal) return ''
+  if (platform === 'gaode') {
+    if (!/T\d{2}:\d{2}/.test(startVal)) return ''
+    return applyPrecision(startVal, prec)
+  }
+  const day = String(startVal).slice(0, 10)
+  return `${day}T09:00${prec === 'sec' ? ':00' : ''}`
+}
+
+function blankTrip(platform, startVal, prec = 'min') {
+  const startTime = autoTripStart(platform, startVal, prec) || applyPrecision(dateAt(now, 9, 0, 0), prec)
   return {
     车型: '',
     上车时间: startTime,
@@ -52,9 +68,12 @@ function defaultForm(platform) {
       行程人手机号: '',
       开始: start,
       结束: dateAt(now, 10, 0, 0),
+      rangePrecision: 'sec',
+      tripPrecision: 'min',
+      billBasePrecision: 'sec',
       withBill: false,
       billBase: '',
-      trips: [blankTrip('gaode', start)],
+      trips: [blankTrip('gaode', start, 'min')],
     }
   }
   return {
@@ -62,9 +81,11 @@ function defaultForm(platform) {
     行程人手机号: '',
     开始: today,
     结束: today,
+    tripPrecision: 'min',
+    billBasePrecision: 'min',
     withBill: false,
     billBase: '',
-    trips: [blankTrip('didi', today)],
+    trips: [blankTrip('didi', today, 'min')],
   }
 }
 
@@ -198,12 +219,29 @@ function recordHistory(modeV, platformV, data) {
     persistHistory()
   } catch (e) { /* ignore */ }
 }
+function normalizePrecision(f, plat) {
+  if (!f || !f.trips) return f
+  if (plat === 'gaode') {
+    if (f.rangePrecision !== 'min' && f.rangePrecision !== 'sec') f.rangePrecision = 'sec'
+    if (f.tripPrecision !== 'min' && f.tripPrecision !== 'sec') f.tripPrecision = 'min'
+    if (f.billBasePrecision !== 'min' && f.billBasePrecision !== 'sec') f.billBasePrecision = 'sec'
+    f.开始 = applyPrecision(f.开始, f.rangePrecision)
+    f.结束 = applyPrecision(f.结束, f.rangePrecision)
+  } else {
+    if (f.tripPrecision !== 'min' && f.tripPrecision !== 'sec') f.tripPrecision = 'min'
+    if (f.billBasePrecision !== 'min' && f.billBasePrecision !== 'sec') f.billBasePrecision = 'min'
+  }
+  f.billBase = applyPrecision(f.billBase || '', f.billBasePrecision)
+  f.trips = f.trips.map((t) => ({ ...t, 上车时间: applyPrecision(t.上车时间, f.tripPrecision) }))
+  return f
+}
 function applyHistory(entry) {
   try {
     if (entry.mode === 'bill') {
       forms.bill = { ...defaultForm('bill'), ...cloneData(entry.data) }
     } else {
-      forms[entry.platform] = { ...defaultForm(entry.platform), ...cloneData(entry.data) }
+      const merged = { ...defaultForm(entry.platform), ...cloneData(entry.data) }
+      forms[entry.platform] = normalizePrecision(merged, entry.platform)
     }
     mode.value = entry.mode
     platform.value = entry.platform
@@ -299,7 +337,20 @@ const totalLabel = computed(() =>
 )
 
 function toSpace(v) {
-  let s = String(v || '').trim().replace('T', ' ')
+  return String(v || '').trim().replace('T', ' ')
+}
+function toSpacePrec(v, prec) {
+  let s = toSpace(v)
+  if (prec === 'min') {
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) s = s.slice(0, 16)
+  } else {
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s)) s += ':00'
+    else s = s.slice(0, 19)
+  }
+  return s
+}
+function toSpaceSec(v) {
+  let s = toSpace(v)
   if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s)) s += ':00'
   return s
 }
@@ -343,8 +394,18 @@ const tripErrors = computed(() => {
     const d = parseLocalDT(t.上车时间)
     if (!d) return ''
     if (b) {
-      if (d.getTime() < b.s.getTime()) return '上车时间不能早于行程开始时间'
-      if (d.getTime() > b.e.getTime()) return '上车时间不能晚于行程结束时间'
+      if ((f.tripPrecision || 'min') === 'sec') {
+        if (d.getTime() < b.s.getTime()) return '上车时间不能早于行程开始时间'
+        if (d.getTime() > b.e.getTime()) return '上车时间不能晚于行程结束时间'
+      } else {
+        // 到分精度：按分钟粒度比较，避免 09:00 与 09:00:05 被误判
+        const sMin = new Date(b.s)
+        sMin.setSeconds(0, 0)
+        const eMin = new Date(b.e)
+        eMin.setSeconds(0, 0)
+        if (d.getTime() < sMin.getTime()) return '上车时间不能早于行程开始时间'
+        if (d.getTime() > eMin.getTime()) return '上车时间不能晚于行程结束时间'
+      }
     }
     return ''
   })
@@ -353,25 +414,33 @@ const tripErrors = computed(() => {
 const tripMin = computed(() => {
   if (mode.value !== 'itinerary') return undefined
   const f = form.value
-  if (platform.value === 'gaode') return f.开始 || undefined
-  return f.开始 ? String(f.开始).slice(0, 10) + 'T00:00:00' : undefined
+  const prec = f.tripPrecision || 'min'
+  if (platform.value === 'gaode') {
+    return f.开始 ? applyPrecision(f.开始, prec) : undefined
+  }
+  if (!f.开始) return undefined
+  return String(f.开始).slice(0, 10) + (prec === 'sec' ? 'T00:00:00' : 'T00:00')
 })
 const tripMax = computed(() => {
   if (mode.value !== 'itinerary') return undefined
   const f = form.value
-  if (platform.value === 'gaode') return f.结束 || undefined
-  return f.结束 ? String(f.结束).slice(0, 10) + 'T23:59:59' : undefined
+  const prec = f.tripPrecision || 'min'
+  if (platform.value === 'gaode') {
+    return f.结束 ? applyPrecision(f.结束, prec) : undefined
+  }
+  if (!f.结束) return undefined
+  return String(f.结束).slice(0, 10) + (prec === 'sec' ? 'T23:59:59' : 'T23:59')
 })
 
 const billBasePreview = computed(() => {
   if (mode.value !== 'itinerary') return ''
   const f = form.value
-  if (platform.value === 'gaode') return toSpace(f.结束) || toSpace(f.billBase)
-  return toSpace(f.billBase)
+  if (platform.value === 'gaode' && f.结束) return toSpacePrec(f.结束, f.rangePrecision)
+  return toSpacePrec(f.billBase, f.billBasePrecision)
 })
 const billOutputName = computed(() => {
   const plat = platform.value === 'gaode' ? '高德打车' : '滴滴出行'
-  const t = toSpace(billForm.value.支付时间)
+  const t = toSpaceSec(billForm.value.支付时间)
   const date = /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : 'YYYY-MM-DD'
   return `${plat}_${date}_账单详情.png`
 })
@@ -437,14 +506,14 @@ function buildPayload() {
       return {
         平台: '高德打车',
         金额: String(b.金额 || '').trim(),
-        支付时间: toSpace(b.支付时间),
-        乘车时间: toSpace(b.乘车时间),
+        支付时间: toSpaceSec(b.支付时间),
+        乘车时间: toSpaceSec(b.乘车时间),
       }
     }
     return {
       平台: '滴滴出行',
       金额: String(b.金额 || '').trim(),
-      支付时间: toSpace(b.支付时间),
+      支付时间: toSpaceSec(b.支付时间),
     }
   }
   const f = form.value
@@ -454,10 +523,13 @@ function buildPayload() {
       申请日期: f.申请日期,
       服务商: f.服务商.trim(),
       行程人手机号: f.行程人手机号.trim(),
-      行程起止日期: { 开始: toSpace(f.开始), 结束: toSpace(f.结束) },
+      行程起止日期: {
+        开始: toSpacePrec(f.开始, f.rangePrecision),
+        结束: toSpacePrec(f.结束, f.rangePrecision),
+      },
       行程: f.trips.map((t) => ({
         车型: t.车型.trim(),
-        上车时间: toSpace(t.上车时间),
+        上车时间: toSpacePrec(t.上车时间, f.tripPrecision),
         城市: t.城市.trim(),
         起点: t.起点.trim(),
         终点: t.终点.trim(),
@@ -473,7 +545,7 @@ function buildPayload() {
     行程起止日期: { 开始: f.开始, 结束: f.结束 },
     行程: f.trips.map((t) => ({
       车型: t.车型.trim(),
-      上车时间: toSpace(t.上车时间),
+      上车时间: toSpacePrec(t.上车时间, f.tripPrecision),
       城市: t.城市.trim(),
       起点: t.起点.trim(),
       终点: t.终点.trim(),
@@ -510,7 +582,7 @@ function addTrip() {
     return
   }
   const prev = list[list.length - 1]
-  const row = blankTrip(platform.value, form.value.开始)
+  const row = blankTrip(platform.value, form.value.开始, form.value.tripPrecision)
   if (prev) {
     row.车型 = prev.车型
     row.城市 = prev.城市
@@ -526,6 +598,32 @@ function removeTrip(i) {
   form.value.trips.splice(i, 1)
 }
 
+function setPrecision(plat, group, val) {
+  const f = forms[plat]
+  if (!f) return
+  if (group === 'billBase') {
+    if (f.billBasePrecision === val) return
+    f.billBasePrecision = val
+    f.billBase = applyPrecision(f.billBase, val)
+    return
+  }
+  if (group === 'range') {
+    if (plat !== 'gaode' || f.rangePrecision === val) return
+    f.rangePrecision = val
+    f.开始 = applyPrecision(f.开始, val)
+    f.结束 = applyPrecision(f.结束, val)
+    return
+  }
+  if (f.tripPrecision === val) return
+  const oldAuto = autoTripStart(plat, f.开始, f.tripPrecision)
+  f.tripPrecision = val
+  const newAuto = autoTripStart(plat, f.开始, val)
+  f.trips.forEach((t) => {
+    if (newAuto && t.上车时间 === oldAuto) t.上车时间 = newAuto
+    else t.上车时间 = applyPrecision(t.上车时间, val)
+  })
+}
+
 function fillSample() {
   if (mode.value === 'itinerary' && platform.value === 'gaode') {
     forms.gaode = {
@@ -534,12 +632,15 @@ function fillSample() {
       行程人手机号: '13800138000',
       开始: '2026-12-06T09:00:05',
       结束: '2026-12-06T21:36:48',
+      rangePrecision: 'sec',
+      tripPrecision: 'min',
+      billBasePrecision: 'sec',
       withBill: false,
       billBase: '',
       trips: [
-        { 车型: '特惠快车', 上车时间: '2026-12-06T09:00:05', 城市: '北京市', 起点: '示例大厦A座', 终点: '示例广场B座', 金额: '88.00' },
-        { 车型: '特惠快车', 上车时间: '2026-12-06T18:20:41', 城市: '北京市', 起点: '示例广场B座', 终点: '示例机场T3', 金额: '46.30' },
-        { 车型: '经济型', 上车时间: '2026-12-06T21:10:48', 城市: '北京市', 起点: '示例机场T3', 终点: '示例大厦A座', 金额: '32.50' },
+        { 车型: '特惠快车', 上车时间: '2026-12-06T09:00', 城市: '北京市', 起点: '示例大厦A座', 终点: '示例广场B座', 金额: '88.00' },
+        { 车型: '特惠快车', 上车时间: '2026-12-06T18:20', 城市: '北京市', 起点: '示例广场B座', 终点: '示例机场T3', 金额: '46.30' },
+        { 车型: '经济型', 上车时间: '2026-12-06T21:10', 城市: '北京市', 起点: '示例机场T3', 终点: '示例大厦A座', 金额: '32.50' },
       ],
     }
   } else if (mode.value === 'itinerary' && platform.value === 'didi') {
@@ -548,12 +649,14 @@ function fillSample() {
       行程人手机号: '13800138000',
       开始: '2026-12-06',
       结束: '2026-12-07',
+      tripPrecision: 'min',
+      billBasePrecision: 'min',
       withBill: false,
       billBase: '',
       trips: [
-        { 车型: '特惠快车', 上车时间: '2026-12-06T08:15:22', 城市: '北京市', 起点: '示例大厦A座', 终点: '示例广场B座', 里程: '12.3', 金额: '32.10', 备注: '' },
-        { 车型: '快车', 上车时间: '2026-12-06T18:40:07', 城市: '北京市', 起点: '示例广场B座', 终点: '示例机场T3', 里程: '28.5', 金额: '95.00', 备注: '出差' },
-        { 车型: '特惠快车', 上车时间: '2026-12-07T07:05:44', 城市: '北京市', 起点: '示例机场T3', 终点: '示例大厦A座', 里程: '30.1', 金额: '88.80', 备注: '' },
+        { 车型: '特惠快车', 上车时间: '2026-12-06T08:15', 城市: '北京市', 起点: '示例大厦A座', 终点: '示例广场B座', 里程: '12.3', 金额: '32.10', 备注: '' },
+        { 车型: '快车', 上车时间: '2026-12-06T18:40', 城市: '北京市', 起点: '示例广场B座', 终点: '示例机场T3', 里程: '28.5', 金额: '95.00', 备注: '出差' },
+        { 车型: '特惠快车', 上车时间: '2026-12-07T07:05', 城市: '北京市', 起点: '示例机场T3', 终点: '示例大厦A座', 里程: '30.1', 金额: '88.80', 备注: '' },
       ],
     }
   } else if (platform.value === 'gaode') {
@@ -726,9 +829,10 @@ onUnmounted(() => {
 })
 
 function syncStartToTrips(f, plat, oldStart, newStart) {
-  const newAuto = autoTripStart(plat, newStart)
+  const prec = f.tripPrecision || 'min'
+  const newAuto = autoTripStart(plat, newStart, prec)
   if (!newAuto) return
-  const oldAuto = autoTripStart(plat, oldStart)
+  const oldAuto = autoTripStart(plat, oldStart, prec)
   f.trips.forEach((t) => {
     if (!t.上车时间 || t.上车时间 === oldAuto) t.上车时间 = newAuto
   })
@@ -827,8 +931,8 @@ watch(mode, () => { error.value = '' })
               <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 4.6v2.7l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
               时间精度
             </div>
-            <p v-if="mode === 'itinerary' && platform === 'gaode'">起止时间与上车时间均精确到秒。</p>
-            <p v-else-if="mode === 'itinerary'">上车时间精确到秒，星期自动计算。</p>
+            <p v-if="mode === 'itinerary' && platform === 'gaode'">起止时间与上车时间可在卡片上选择「到分 / 到秒」。</p>
+            <p v-else-if="mode === 'itinerary'">上车时间可在卡片上选择「到分 / 到秒」，星期自动计算。</p>
             <p v-else>账单时间精确到秒，按平台版式重排。</p>
           </div>
         </div>
@@ -909,26 +1013,46 @@ watch(mode, () => { error.value = '' })
             </div>
 
             <div class="card">
-              <div class="card-title"><span class="step">02</span> 行程起止</div>
+              <div class="card-title">
+                <span class="step">02</span> 行程起止
+                <div v-if="platform === 'gaode'" class="prec-pick" role="radiogroup" aria-label="行程起止时间精度">
+                  <span class="prec-label">时间精度</span>
+                  <label :class="{ active: form.rangePrecision === 'sec' }">
+                    <input type="radio" name="gaode-range-prec" value="sec" :checked="form.rangePrecision === 'sec'" @change="setPrecision('gaode', 'range', 'sec')" />到秒
+                  </label>
+                  <label :class="{ active: form.rangePrecision === 'min' }">
+                    <input type="radio" name="gaode-range-prec" value="min" :checked="form.rangePrecision === 'min'" @change="setPrecision('gaode', 'range', 'min')" />到分
+                  </label>
+                </div>
+              </div>
               <div class="grid-2">
                 <label class="field">
-                  <span>开始{{ platform === 'gaode' ? '时间（到秒）' : '日期' }}</span>
-                  <input v-if="platform === 'gaode'" type="datetime-local" step="1" v-model="form.开始" />
+                  <span>开始{{ platform === 'gaode' ? (form.rangePrecision === 'sec' ? '时间（到秒）' : '时间（到分）') : '日期' }}</span>
+                  <input v-if="platform === 'gaode'" :key="'range-start-' + form.rangePrecision" type="datetime-local" :step="form.rangePrecision === 'sec' ? 1 : 60" v-model="form.开始" />
                   <input v-else type="date" v-model="form.开始" />
                 </label>
                 <label class="field">
-                  <span>结束{{ platform === 'gaode' ? '时间（到秒）' : '日期' }}</span>
-                  <input v-if="platform === 'gaode'" type="datetime-local" step="1" v-model="form.结束" :min="form.开始 || undefined" :class="{ invalid: !!rangeError }" />
+                  <span>结束{{ platform === 'gaode' ? (form.rangePrecision === 'sec' ? '时间（到秒）' : '时间（到分）') : '日期' }}</span>
+                  <input v-if="platform === 'gaode'" :key="'range-end-' + form.rangePrecision" type="datetime-local" :step="form.rangePrecision === 'sec' ? 1 : 60" v-model="form.结束" :min="form.开始 || undefined" :class="{ invalid: !!rangeError }" />
                   <input v-else type="date" v-model="form.结束" :min="form.开始 || undefined" :class="{ invalid: !!rangeError }" />
                 </label>
               </div>
               <p v-if="rangeError" class="field-error">{{ rangeError }}</p>
-              <p class="hint">{{ platform === 'gaode' ? '高德行程单的起止时间会写到秒，例如 2026-12-06 09:00:05。' : '滴滴行程单的起止只写到日期，星期由每行上车时间自动计算。' }}</p>
+              <p class="hint">{{ platform === 'gaode' ? '高德行程单的起止时间按所选精度写入：到秒如 2026-12-06 09:00:05，到分如 2026-12-06 09:00。' : '滴滴行程单的起止只写到日期，星期由每行上车时间自动计算。' }}</p>
             </div>
 
             <div class="card">
               <div class="card-title">
                 <span class="step">03</span> 行程明细
+                <div class="prec-pick" role="radiogroup" aria-label="上车时间精度">
+                  <span class="prec-label">上车时间</span>
+                  <label :class="{ active: form.tripPrecision === 'min' }">
+                    <input type="radio" :name="platform + '-trip-prec'" value="min" :checked="form.tripPrecision === 'min'" @change="setPrecision(platform, 'trip', 'min')" />到分
+                  </label>
+                  <label :class="{ active: form.tripPrecision === 'sec' }">
+                    <input type="radio" :name="platform + '-trip-prec'" value="sec" :checked="form.tripPrecision === 'sec'" @change="setPrecision(platform, 'trip', 'sec')" />到秒
+                  </label>
+                </div>
                 <span class="count">{{ form.trips.length }} / 10 行</span>
               </div>
 
@@ -946,8 +1070,8 @@ watch(mode, () => { error.value = '' })
                     <input v-model="t.车型" placeholder="例如：特惠快车" />
                   </label>
                   <label class="field span-4">
-                    <span>上车时间（到秒）</span>
-                    <input type="datetime-local" step="1" v-model="t.上车时间" :min="tripMin" :max="tripMax" :class="{ invalid: !!tripErrors[i] }" />
+                    <span>上车时间（到{{ form.tripPrecision === 'sec' ? '秒' : '分' }}）</span>
+                    <input type="datetime-local" :step="form.tripPrecision === 'sec' ? 1 : 60" :key="'trip-time-' + platform + '-' + form.tripPrecision" v-model="t.上车时间" :min="tripMin" :max="tripMax" :class="{ invalid: !!tripErrors[i] }" />
                   </label>
                   <label class="field span-2">
                     <span>城市</span>
@@ -1010,10 +1134,21 @@ watch(mode, () => { error.value = '' })
                   <p class="hint">基准时间取自行程起止的结束时间，支付时间会在其上加 0–5 分钟随机值。</p>
                 </template>
                 <template v-else>
-                  <label class="field" style="margin-top: 10px">
-                    <span>{{ platform === 'gaode' ? '行程截止 / 下车时间（必填）' : '下车时间（必填）' }}</span>
-                    <input type="datetime-local" step="1" v-model="form.billBase" />
-                  </label>
+                  <div class="field" style="margin-top: 10px">
+                    <div class="field-head">
+                      <span>{{ platform === 'gaode' ? '行程截止 / 下车时间（必填）' : '下车时间（必填）' }}</span>
+                      <div class="prec-pick" role="radiogroup" aria-label="下车时间精度">
+                        <span class="prec-label">时间精度</span>
+                        <label :class="{ active: form.billBasePrecision === 'sec' }">
+                          <input type="radio" :name="platform + '-billbase-prec'" value="sec" :checked="form.billBasePrecision === 'sec'" @change="setPrecision(platform, 'billBase', 'sec')" />到秒
+                        </label>
+                        <label :class="{ active: form.billBasePrecision === 'min' }">
+                          <input type="radio" :name="platform + '-billbase-prec'" value="min" :checked="form.billBasePrecision === 'min'" @change="setPrecision(platform, 'billBase', 'min')" />到分
+                        </label>
+                      </div>
+                    </div>
+                    <input :key="'billbase-' + platform + '-' + form.billBasePrecision" type="datetime-local" :step="form.billBasePrecision === 'min' ? 60 : 1" v-model="form.billBase" />
+                  </div>
                   <p class="hint">{{ platform === 'gaode' ? '行程截止时间未填写完整，请手动输入下车/截止时间。' : '滴滴行程单没有截止时间，请填写下车时间；支付时间会在其上加 0–5 分钟随机值。' }}</p>
                 </template>
                 <p class="hint">是否打包由右侧「压缩 ZIP」勾选控制：勾选后 PDF、图片与账单截图会合并为一个压缩包。</p>

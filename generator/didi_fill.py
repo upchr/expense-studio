@@ -90,17 +90,19 @@ def check_date(s, key):
 
 
 def norm_datetime(s, key):
-    """Normalise to YYYY-MM-DD HH:MM:SS (seconds mandatory; HH:MM gets :00)."""
+    """Normalise to YYYY-MM-DD HH:MM[:SS], preserving input precision
+    (seconds kept only when the source string has them)."""
     s = str(s).strip()
     m = re.match(r"^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$", s)
     if not m:
-        die("%s 应为 YYYY-MM-DD HH:MM:SS，得到 %r" % (key, s))
-    out = "%s %s:%s:%s" % (m.group(1), m.group(2), m.group(3), m.group(4) or "00")
+        die("%s 应为 YYYY-MM-DD HH:MM 或 HH:MM:SS，得到 %r" % (key, s))
+    has_sec = m.group(4) is not None
+    full = "%s %s:%s:%s" % (m.group(1), m.group(2), m.group(3), m.group(4) or "00")
     try:
-        datetime.datetime.strptime(out, "%Y-%m-%d %H:%M:%S")
+        datetime.datetime.strptime(full, "%Y-%m-%d %H:%M:%S")
     except ValueError:
         die("%s 不是合法时间: %r" % (key, s))
-    return out
+    return full if has_sec else full[:16]
 
 
 def check_money(s, key):
@@ -251,11 +253,13 @@ def main():
 
     rows = []
     for i, t in enumerate(trips, 1):
-        dt = datetime.datetime.strptime(t["上车时间"], "%Y-%m-%d %H:%M:%S")
+        has_sec = len(t["上车时间"]) > 16
+        fmt = "%Y-%m-%d %H:%M:%S" if has_sec else "%Y-%m-%d %H:%M"
+        dt = datetime.datetime.strptime(t["上车时间"], fmt)
         rows.append({
             "序号": str(i),
             "车型": str(t["车型"]),
-            "时间": dt.strftime("%m-%d %H:%M:%S"),
+            "时间": dt.strftime("%m-%d %H:%M:%S" if has_sec else "%m-%d %H:%M"),
             "星期": WEEKDAYS[dt.weekday()],
             "城市": str(t["城市"]),
             "起点": str(t["起点"]),

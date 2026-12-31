@@ -202,13 +202,40 @@ button:disabled { cursor: not-allowed; }
   border: 1px solid var(--accent-line);
   padding: 2px 7px; border-radius: 6px;
 }
-.count { margin-left: auto; font-size: 10.5px; font-weight: 500; color: var(--muted); letter-spacing: 0.03em; }
+.count { margin-left: 0; font-size: 10.5px; font-weight: 500; color: var(--muted); letter-spacing: 0.03em; }
+.prec-pick {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.prec-pick .prec-label { color: var(--muted-2); }
+.prec-pick label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--muted);
+}
+.prec-pick label.active { color: var(--text); font-weight: 600; }
+.prec-pick input[type="radio"] {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 13px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 13px; }
 .hint { margin: 10px 1px 0; font-size: 10.5px; line-height: 1.5; color: var(--muted-2); }
 
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > span { font-size: 11px; color: #949cb0; letter-spacing: 0.015em; }
+.field-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #949cb0; letter-spacing: 0.015em; }
 .field input {
   width: 100%; height: 37px;
   padding: 0 11px;
@@ -627,7 +654,7 @@ html.light, html.light body { background: #eef1f8; }
 .app.light .tip-card code { background: rgba(20, 30, 55, 0.06); color: #3c4660; }
 .app.light .card { background: rgba(255, 255, 255, 0.78); border-color: var(--line); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 18px 40px -34px rgba(20, 30, 55, 0.35); }
 .app.light .card-title { color: #1f2839; }
-.app.light .field > span { color: #5d6780; }
+.app.light .field > span, .app.light .field-head { color: #5d6780; }
 .app.light .field input { background: rgba(255, 255, 255, 0.92); border-color: rgba(20, 30, 55, 0.12); color: #1a2233; }
 .app.light .field input::placeholder { color: #9aa3b6; }
 .app.light .field input:hover { border-color: rgba(20, 30, 55, 0.2); }

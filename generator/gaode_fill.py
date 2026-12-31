@@ -72,19 +72,20 @@ def check_date(s, key):
 
 
 def norm_datetime(s, key):
-    """Normalise to YYYY-MM-DD HH:MM:SS (seconds are mandatory in this template;
-    a bare HH:MM is accepted and gets :00)."""
+    """Normalise to YYYY-MM-DD HH:MM[:SS], preserving input precision
+    (seconds kept only when the source string has them)."""
     import datetime as _dt
     s = str(s).strip()
     m = re.match(r"^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$", s)
     if not m:
-        die("%s 应为 YYYY-MM-DD HH:MM:SS，得到 %r" % (key, s))
-    out = "%s %s:%s:%s" % (m.group(1), m.group(2), m.group(3), m.group(4) or "00")
+        die("%s 应为 YYYY-MM-DD HH:MM 或 HH:MM:SS，得到 %r" % (key, s))
+    has_sec = m.group(4) is not None
+    full = "%s %s:%s:%s" % (m.group(1), m.group(2), m.group(3), m.group(4) or "00")
     try:
-        _dt.datetime.strptime(out, "%Y-%m-%d %H:%M:%S")
+        _dt.datetime.strptime(full, "%Y-%m-%d %H:%M:%S")
     except ValueError:
         die("%s 不是合法时间: %r" % (key, s))
-    return out
+    return full if has_sec else full[:16]
 
 
 def check_money(s, key):

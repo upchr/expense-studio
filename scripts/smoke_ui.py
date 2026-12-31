@@ -178,6 +178,33 @@ def main():
         out1 = os.path.join(out_root, "gaode")
         ui.set_input(".out-row input", out1)
         ui.click_text("填入示例"); time.sleep(0.3)
+        # precision radios: gaode range sec / trip min defaults + control step switching
+        ok("gaode precision defaults",
+           ui.ev("document.querySelector('input[name=\"gaode-range-prec\"]:checked').value") == "sec" and
+           ui.ev("document.querySelector('input[name=\"gaode-trip-prec\"]:checked').value") == "min")
+        ok("gaode range control step=1",
+           ui.ev("document.querySelector('.form-panel .grid-2 input').step") == "1")
+        ok("gaode trip control step=60",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').step") == "60")
+        ok("gaode trip sample minute",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').value") == "2026-12-06T09:00",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').value"))
+        ui.click('input[name="gaode-range-prec"][value="min"]'); time.sleep(0.3)
+        ok("gaode range min switch",
+           ui.ev("document.querySelector('.form-panel .grid-2 input').step") == "60" and
+           ui.ev("document.querySelector('.form-panel .grid-2 input').value") == "2026-12-06T09:00",
+           ui.ev("document.querySelector('.form-panel .grid-2 input').value"))
+        ui.click('input[name="gaode-range-prec"][value="sec"]'); time.sleep(0.3)
+        ok("gaode range sec switch",
+           ui.ev("document.querySelector('.form-panel .grid-2 input').step") == "1" and
+           ui.ev("document.querySelectorAll('.form-panel .grid-2 input')[1].min") == "2026-12-06T09:00:00",
+           ui.ev("document.querySelectorAll('.form-panel .grid-2 input')[1].min"))
+        ui.click('input[name="gaode-trip-prec"][value="sec"]'); time.sleep(0.3)
+        ok("gaode trip sec switch",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').step") == "1" and
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').min") == "2026-12-06T09:00:00",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').min"))
+        ui.click_text("填入示例"); time.sleep(0.3)
         ui.click(".toggle-input"); time.sleep(0.2)
         ui.click(".zip-check input"); time.sleep(0.2)
         ui.click(".primary")
@@ -201,13 +228,33 @@ def main():
         # didi: bill requires manual dropoff time, then zip generated
         ui.click(".form-panel .seg button", 1); time.sleep(0.4)
         ok("didi accent", ui.ev("getComputedStyle(document.querySelector('.app')).getPropertyValue('--accent')").strip() == "#ff9b52")
+        ok("didi trip precision default min",
+           ui.ev("document.querySelector('input[name=\"didi-trip-prec\"]:checked').value") == "min")
+        ui.click_text("填入示例"); time.sleep(0.3)
+        ok("didi trip control step=60",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').step") == "60")
+        ok("didi trip sample minute",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').value") == "2026-12-06T08:15",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').value"))
+        ui.click('input[name="didi-trip-prec"][value="sec"]'); time.sleep(0.3)
+        ok("didi trip sec switch",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').step") == "1" and
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').min") == "2026-12-06T00:00:00",
+           ui.ev("document.querySelector('.trip-grid input[type=datetime-local]').min"))
         ui.click_text("填入示例"); time.sleep(0.3)
         out2 = os.path.join(out_root, "didi")
         ui.set_input(".out-row input", out2)
         ui.click(".toggle-input"); time.sleep(0.2)
+        ok("didi bill base precision default min",
+           ui.ev("document.querySelector('input[name=\"didi-billbase-prec\"]:checked').value") == "min" and
+           ui.ev("document.querySelector('.bill-box .field > input[type=datetime-local]').step") == "60")
+        ui.click('input[name="didi-billbase-prec"][value="sec"]'); time.sleep(0.25)
+        ok("didi bill base sec switch",
+           ui.ev("document.querySelector('.bill-box .field > input[type=datetime-local]').step") == "1")
+        ui.click('input[name="didi-billbase-prec"][value="min"]'); time.sleep(0.25)
         ui.click(".primary"); time.sleep(0.4)
         ok("didi missing dropoff prompt", "下车时间" in ui.text(".error-box"))
-        ui.set_input(".bill-box .field input", "2026-12-06T08:50:00")
+        ui.set_input('.bill-box .field > input[type="datetime-local"]', "2026-12-06T08:50:00")
         time.sleep(0.2)
         ui.click(".primary")
         ok("didi + bill + zip generated", ui.wait_result())
@@ -239,7 +286,7 @@ def main():
         ok("history apply closes panel", not ui.ev("!!document.querySelector('.history-panel')"))
         ok("history apply loads data", ui.ev("document.querySelector('h1').innerText") == "滴滴行程单",
            ui.ev("document.querySelector('h1').innerText"))
-        ui.click(".history-btn"); time.sleep(0.3)
+        ui.click(".history-btn"); time.sleep(0.45)
         before = ui.ev("document.querySelectorAll('.history-item').length")
         ui.click(".hist-del", 0); time.sleep(0.25)
         after = ui.ev("document.querySelectorAll('.history-item').length")

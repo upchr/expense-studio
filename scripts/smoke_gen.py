@@ -109,6 +109,33 @@ def main():
         ok("gaode zip entries", names == sorted([
             "示例出行_2026-12-06_行程单.pdf", "示例出行_2026-12-06_行程单.png"]), str(names))
 
+        # 2b. precision: gaode range to seconds, trip times to minutes
+        g_mix = json.loads(json.dumps(GAODE))
+        g_mix["行程"][0]["上车时间"] = "2026-12-06 09:00"
+        g_mix["行程"][1]["上车时间"] = "2026-12-06 21:30"
+        r, out, res = run_case(tmp, "gaode_mixed", "gaode", g_mix)
+        ok("gaode mixed precision generated", r.returncode == 0, r.stderr.decode("utf-8", "replace"))
+        import pymupdf
+        gdoc = pymupdf.open(os.path.join(out, "示例出行_2026-12-06_行程单.pdf"))
+        gtext = gdoc[0].get_text()
+        gdoc.close()
+        ok("gaode range keeps seconds", "2026-12-06 09:00:05" in gtext, gtext[:120])
+        ok("gaode trip minute precision",
+           "2026-12-06 21:30" in gtext and "2026-12-06 21:30:" not in gtext, gtext[-200:])
+
+        # 2c. precision: gaode range and trips both to minutes
+        g_min = json.loads(json.dumps(GAODE))
+        g_min["行程起止日期"] = {"开始": "2026-12-06 09:01", "结束": "2026-12-06 21:36"}
+        g_min["行程"][0]["上车时间"] = "2026-12-06 09:10"
+        g_min["行程"][1]["上车时间"] = "2026-12-06 21:30"
+        r, out, res = run_case(tmp, "gaode_min", "gaode", g_min)
+        ok("gaode all-minute generated", r.returncode == 0, r.stderr.decode("utf-8", "replace"))
+        gdoc = pymupdf.open(os.path.join(out, "示例出行_2026-12-06_行程单.pdf"))
+        gtext = gdoc[0].get_text()
+        gdoc.close()
+        ok("gaode range minute precision",
+           "2026-12-06 09:01至2026-12-06 21:36" in gtext and "2026-12-06 09:01:00" not in gtext, gtext[:120])
+
         # 3. gaode + bill + zip: 3 entries, auto amount = -120.50, pay time within +300s
         r, out, res = run_case(tmp, "gaode_bill_zip", "gaode", GAODE, ["--with-bill", "--zip"])
         files = sorted(os.listdir(out))
@@ -143,6 +170,23 @@ def main():
         ok("didi bill zip entries", names == sorted([
             "滴滴出行_2026-12-06_行程单.pdf", "滴滴出行_2026-12-06_行程单.png",
             "滴滴出行_2026-12-06_账单详情.png"]), str(names))
+        with zipfile.ZipFile(os.path.join(out, "滴滴出行_2026-12-06_行程单及支付截图.zip")) as z:
+            pbytes = z.read("滴滴出行_2026-12-06_行程单.pdf")
+        pdoc = pymupdf.open(stream=pbytes, filetype="pdf")
+        ptext = pdoc[0].get_text()
+        pdoc.close()
+        ok("didi trip keeps seconds when given", "12-06 08:15:22" in ptext, ptext[-200:])
+
+        # 4b. didi trip time to minutes
+        didi_min = json.loads(json.dumps(DIDI))
+        didi_min["行程"][0]["上车时间"] = "2026-12-06 08:15"
+        r, out, res = run_case(tmp, "didi_min", "didi", didi_min)
+        ok("didi all-minute generated", r.returncode == 0, r.stderr.decode("utf-8", "replace"))
+        pdoc = pymupdf.open(os.path.join(out, "滴滴出行_2026-12-06_行程单.pdf"))
+        ptext = pdoc[0].get_text()
+        pdoc.close()
+        ok("didi trip minute precision",
+           "12-06 08:15" in ptext and "12-06 08:15:" not in ptext, ptext[-200:])
 
         # 5. range/trip validation
         bad = json.loads(json.dumps(GAODE))

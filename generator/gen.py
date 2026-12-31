@@ -42,17 +42,23 @@ DT_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$")
 SAFE_RE = re.compile(r'[\\/:*?"<>|]+')
 
 
-def norm_dt(value, label):
+def parse_dt(value, label):
+    """Parse YYYY-MM-DD HH:MM[:SS]; return (datetime, has_seconds)."""
     text = str(value or "").strip()
     m = DT_RE.match(text)
     if not m:
-        raise SystemExit("数据错误: %s 应为 YYYY-MM-DD HH:MM:SS，得到 %r" % (label, value))
+        raise SystemExit("数据错误: %s 应为 YYYY-MM-DD HH:MM 或 HH:MM:SS，得到 %r" % (label, value))
+    has_sec = m.group(4) is not None
     out = "%s %s:%s:%s" % (m.group(1), m.group(2), m.group(3), m.group(4) or "00")
     try:
-        datetime.datetime.strptime(out, "%Y-%m-%d %H:%M:%S")
+        dt = datetime.datetime.strptime(out, "%Y-%m-%d %H:%M:%S")
     except ValueError:
         raise SystemExit("数据错误: %s 不是合法时间: %r" % (label, value))
-    return out
+    return dt, has_sec
+
+
+def norm_dt(value, label):
+    return parse_dt(value, label)[0].strftime("%Y-%m-%d %H:%M:%S")
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -74,25 +80,29 @@ def validate_range(kind, data):
     rg = data.get("行程起止日期") or {}
     trips = data.get("行程") or []
     if kind == "gaode":
-        start = norm_dt(rg.get("开始"), "行程起止日期.开始")
-        end = norm_dt(rg.get("结束"), "行程起止日期.结束")
+        start, _ = parse_dt(rg.get("开始"), "行程起止日期.开始")
+        end, _ = parse_dt(rg.get("结束"), "行程起止日期.结束")
         if end < start:
             raise SystemExit("数据错误: 行程结束时间不能早于开始时间")
+        start_min = start.replace(second=0, microsecond=0)
+        end_min = end.replace(second=0, microsecond=0)
         for i, t in enumerate(trips, 1):
-            d = norm_dt(t.get("上车时间"), "行程[%d].上车时间" % i)
-            if d < start:
+            d, has_sec = parse_dt(t.get("上车时间"), "行程[%d].上车时间" % i)
+            # 到分精度按分钟粒度比较，避免 09:00 与 09:00:05 误判
+            lo, hi = (start, end) if has_sec else (start_min, end_min)
+            if d < lo:
                 raise SystemExit("数据错误: 行程[%d] 上车时间不能早于行程开始时间" % i)
-            if d > end:
+            if d > hi:
                 raise SystemExit("数据错误: 行程[%d] 上车时间不能晚于行程结束时间" % i)
     else:
         start = norm_date(rg.get("开始"), "行程起止日期.开始")
         end = norm_date(rg.get("结束"), "行程起止日期.结束")
         if end < start:
             raise SystemExit("数据错误: 行程结束日期不能早于开始日期")
-        start_dt = start + " 00:00:00"
-        end_dt = end + " 23:59:59"
+        start_dt = datetime.datetime.strptime(start + " 00:00:00", "%Y-%m-%d %H:%M:%S")
+        end_dt = datetime.datetime.strptime(end + " 23:59:59", "%Y-%m-%d %H:%M:%S")
         for i, t in enumerate(trips, 1):
-            d = norm_dt(t.get("上车时间"), "行程[%d].上车时间" % i)
+            d, _ = parse_dt(t.get("上车时间"), "行程[%d].上车时间" % i)
             if d < start_dt:
                 raise SystemExit("数据错误: 行程[%d] 上车时间不能早于行程开始时间" % i)
             if d > end_dt:
