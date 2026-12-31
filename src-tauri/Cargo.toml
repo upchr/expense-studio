@@ -1,6 +1,6 @@
 [package]
 name = "itinerary-studio"
-version = "1.5.0"
+version = "1.5.1"
 description = "报销零花钱 - 行程单与支付宝账单截图生成工具"
 edition = "2021"
 

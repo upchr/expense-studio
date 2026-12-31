@@ -4,7 +4,7 @@
 Tauri 2 + Vue 3 + Vite 前端，Python（PyMuPDF / Pillow / fontTools）生成核心，打包成单文件便携版 exe。
 
 > 仓库地址：<https://github.com/upchr/expense-studio>  
-> 当前版本：v1.5.0（Windows 10 / 11 64 位）
+> 当前版本：v1.5.1（Windows 10 / 11 64 位）
 
 ## 界面预览
 
@@ -30,7 +30,7 @@ Tauri 2 + Vue 3 + Vite 前端，Python（PyMuPDF / Pillow / fontTools）生成�
 
 - **行程单**：空白模板 + 表单数据 → 高德 / 滴滴行程单 PDF + 150 DPI PNG
   - 1–10 行行程动态增删、自动计算合计与笔数
-  - 滴滴自动计算星期；高德时间精确到秒
+  - 滴滴上车时间精确到分钟并自动计算星期；高德时间精确到秒
   - 时间校验：结束不得早于开始；每行上车时间必须在起止范围内；新增行默认取行程开始时间
 - **支付账单**：独立生成支付宝账单详情 PNG
   - 高德打车：金额 / 支付时间 / 乘车时间
@@ -72,8 +72,8 @@ itinerary-studio/
 ├── scripts/
 │   ├── build_gen.py           # 用 PyInstaller 构建生成器 exe
 │   ├── package.py             # 组装便携 zip（exe + WebView2Loader.dll + 使用说明）
-│   ├── smoke_gen.py           # 生成核心冒烟测试（15 项断言）
-│   ├── smoke_ui.py            # 桌面端 CDP 冒烟测试（37 项断言）
+│   ├── smoke_gen.py           # 生成核心冒烟测试（16 项断言）
+│   ├── smoke_ui.py            # 桌面端 CDP 冒烟测试（39 项断言）
 │   ├── capture_readme_shots.py# 用 CDP 截取 README 界面预览图（脱敏）
 │   ├── make_assets.py         # 从系统可变字体生成 Noto Light 实例
 │   └── make_icon.py           # 生成应用图标
@@ -89,7 +89,7 @@ itinerary-studio/
 
 ## 快速使用
 
-1. 从 [Releases](https://github.com/upchr/expense-studio/releases) 下载 `expense-studio-v1.5.0-portable.zip`（或自行构建）。
+1. 从 [Releases](https://github.com/upchr/expense-studio/releases) 下载 `expense-studio-v1.5.1-portable.zip`（或自行构建）。
 2. 完整解压，确保 `报销零花钱.exe` 与 `WebView2Loader.dll` 在同一目录。
 3. 双击 `报销零花钱.exe`，在应用内点右上角「?」查看完整图文步骤（与 `使用说明.txt` 内容一致）。
 4. 系统要求：Windows 10/11 64 位；需要系统 WebView2 Runtime（Win11 自带，Win10 多数随 Edge 已有）。
@@ -135,7 +135,7 @@ python -I scripts\package.py
 python -I scripts\smoke_gen.py
 ```
 
-覆盖：独立账单（自动负号）、高德/滴滴行程单、`--with-bill`、`--zip`、账单随机时间（0–300 秒）、缺少下车时间拦截、起止/明细时间校验。共 15 项断言。
+覆盖：独立账单（自动负号）、高德/滴滴行程单、`--with-bill`、`--zip`、账单随机时间（0–300 秒）、缺少下车时间拦截、起止/明细时间校验、滴滴时间到分钟。共 16 项断言。
 
 ### 桌面端 UI（CDP）
 
@@ -147,7 +147,7 @@ Start-Process .\release\报销零花钱.exe
 python -I scripts\smoke_ui.py
 ```
 
-覆盖：标题/入口图、使用说明弹窗、开源仓库弹窗、明暗主题、分栏拖拽、高德+账单+ZIP、时间校验、滴滴下车时间提示、独立账单、历史带入/删除/清空、画布缩放等。共 37 项断言。
+覆盖：标题/入口图、使用说明弹窗、开源仓库弹窗、明暗主题、分栏拖拽、高德+账单+ZIP、时间校验、滴滴时间到分钟、滴滴下车时间提示、独立账单、历史带入/删除/清空、画布缩放等。共 39 项断言。
 
 ## 发版（Git tag → GitHub Actions）
 
@@ -155,7 +155,7 @@ python -I scripts\smoke_ui.py
 
 1. 同步版本号：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`、`使用说明.txt`。
 2. 提交并推送 `main`。
-3. 打 tag 并推送：`git tag v1.5.0 && git push origin v1.5.0`。
+3. 打 tag 并推送：`git tag v1.5.1 && git push origin v1.5.1`。
 4. `.github/workflows/release.yml` 在 `windows-latest` 上自动：
    - 安装 Python / Node / Rust GNU / MinGW
    - 构建 `itinerary_gen.exe`、前端、Tauri 壳
